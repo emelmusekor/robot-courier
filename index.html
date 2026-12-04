@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>로봇 택배 코딩</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- 시작 -->
+  <div id="scr-title" class="scr on">
+    <canvas id="titleCv"></canvas>
+    <div class="tbox">
+      <h1><span>로봇</span> 택배 코딩</h1>
+      <button id="btnStart" class="big">배달 시작!</button>
+      <div class="trow">
+        <button id="btnSelect" class="mid">단계 고르기</button>
+        <button id="btnSkin" class="mid">로봇 꾸미기</button>
+      </div>
+      <div class="trow small">
+        <div class="seg" id="gradeSeg"><button data-g="5">5학년</button><button data-g="6">6학년</button></div>
+        <button id="btnSound" class="icon" aria-label="소리">♪</button>
+      </div>
+    </div>
+    <a id="tLink" href="teacher.html">선생님</a>
+  </div>
+
+  <!-- 단계 고르기 -->
+  <div id="scr-select" class="scr">
+    <div class="shead"><button id="selBack" class="icon">‹</button><b>단계 고르기</b><span id="selStars" class="starsum"></span></div>
+    <div id="selBody"></div>
+  </div>
+
+  <!-- 로봇 꾸미기 -->
+  <div id="scr-skin" class="scr">
+    <div class="shead"><button id="skinBack" class="icon">‹</button><b>로봇 꾸미기</b><span id="skinStars" class="starsum"></span></div>
+    <canvas id="skinCv"></canvas>
+    <div id="skinList"></div>
+  </div>
+
+  <!-- 게임 -->
+  <div id="scr-game" class="scr">
+    <div id="top">
+      <button id="gBack" class="icon">‹</button>
+      <div id="gTitle"></div>
+      <div id="hearts"></div>
+      <div class="meter" id="mTime"><i class="ico clock"></i><div class="bar"><div id="timeFill"></div></div></div>
+      <div class="meter" id="mBat"><i class="ico bat"></i><div class="bar"><div id="batFill"></div></div></div>
+      <button id="gSound" class="icon sm">♪</button>
+    </div>
+    <div id="stage">
+      <canvas id="cv"></canvas>
+      <div id="banner"></div>
+      <div id="newblk"></div>
+    </div>
+    <div id="panel">
+      <div id="progwrap">
+        <div class="card" id="cardMain"><div class="ctitle">순서</div><div class="plist" id="mainList"></div></div>
+        <div class="card" id="cardF"><div class="ctitle">요령</div><div class="plist" id="fList"></div></div>
+      </div>
+      <div id="blkcount"></div>
+      <div id="palette"></div>
+      <div id="ctrl">
+        <button id="btnRun" class="run">▶ 출발!</button>
+        <button id="btnClear" class="sub">지우기</button>
+        <button id="btnSpeed" class="sub">×1</button>
+        <button id="btnHint" class="sub">힌트</button>
+      </div>
+    </div>
+    <div id="overlay"></div>
+  </div>
+</div>
+<script src="engine.js"></script>
+<script src="levels.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
