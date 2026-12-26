@@ -286,6 +286,8 @@
     S.lv.allow.split('').forEach(function (k) {
       var t = KEYT[k], e = h('div', 'blk ' + BLK[t].cls, BLK[t].l); e.dataset.t = t; e.dataset.k = k;
       e.addEventListener('pointerdown', palDown);
+      // 휙 끌고 손을 떼면 브라우저가 바로 다음 누름을 삼키는 때가 있어 막는다
+      e.addEventListener('touchstart', function (ev) { ev.preventDefault(); }, { passive: false });
       p.appendChild(e);
     });
   }
