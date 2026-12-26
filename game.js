@@ -272,7 +272,7 @@
       var key = { rep: 'N', W: 'W', if: 'I', C: 'C' }[S.lv.isNew];
       if (key) { var ch = $('palette').querySelector('[data-t="' + key + '"]'); if (ch) { ch.classList.add('new'); setTimeout(function () { ch.classList.remove('new'); }, 6000); } }
     }
-    if (S.lv.id === 1 && !(save.stars[1] > 0) && !totalBlocks()) setBanner('블록을 눌러 순서를 만들어요', 'info', 0);
+    if (S.lv.id === 1 && !(save.stars[1] > 0) && !totalBlocks()) setBanner('블록을 차례로 눌러 택배를 초록 칸에 옮겨요', 'info', 0);
     SFX.tap(); resizeAll();
   }
 
@@ -495,7 +495,7 @@
     var used = batUsed || 0; $('batFill').style.width = Math.max(0, (1 - used / S.lv.bat) * 100) + '%';
   }
   var timerId = setInterval(function () {
-    if (screen !== 'game' || S.running || Q.has('auto') || Q.has('notimer') || $('overlay').classList.contains('on') || !S.lv) return;
+    if (document.hidden || screen !== 'game' || S.running || Q.has('auto') || Q.has('notimer') || $('overlay').classList.contains('on') || !S.lv) return;
     S.tLeft -= .2; updateHUD();
     if (S.tLeft <= 0) { loseHeart('time'); }
   }, 200);
@@ -594,7 +594,9 @@
       S.fails++;
       if (S.fails >= 2 && !S.hint) $('btnHint').classList.add('call');
       var m = loseHeart('run'), txt = MSG[res.reason] || '다시 해 봐요';
-      setBanner(txt + (m ? ' · ' + m : '') + ' 👍 괜찮아요, 다시!', '', 3200);
+      if (res.reason === 'full') txt = '택배는 한 번에 ' + S.lv.cap + '개까지 들 수 있어요';
+      if (res.reason === 'incomplete') txt = res.final.hold ? '들고 있는 택배를 초록 칸에 내려놓아요' : res.final.del ? '아직 택배가 남았어요' : '택배가 있는 칸에서 집기를 해요';
+      setBanner(txt + (m ? ' · ' + m : ''), '', 3200);
       if (AUTO) { AUTO.res.push('X' + S.lv.id); document.title = 'AUTO FAIL ' + S.lv.id + ' ' + res.reason; return; }
       var snap = V;
       setTimeout(function () { if (!S.running && V === snap) { V = newView(RC.run(S.lv, { main: [], f: [] }, { bat: 0 }).trace[0]); updateHUD(0); } }, 1500);
