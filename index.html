@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>로봇 택배 코딩</title>
-<link rel="stylesheet" href="style.css">
+<meta name="description" content="명령 블록으로 로봇을 움직여 택배를 배달하는 30단계 코딩 퍼즐 게임">
+<meta property="og:type" content="website">
+<meta property="og:title" content="로봇 택배 코딩">
+<meta property="og:description" content="명령 블록으로 로봇을 움직여 택배를 배달하는 30단계 코딩 퍼즐 게임">
+<meta property="og:image" content="https://emelmusekor.github.io/shots/robot-courier.webp">
+<meta property="og:url" content="https://emelmusekor.github.io/robot-courier/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316275c'/%3E%3Crect x='5' y='8' width='22' height='17' rx='5' fill='%234aa3ff'/%3E%3Crect x='14' y='11' width='11' height='11' rx='3' fill='%2314203f'/%3E%3Ccircle cx='19.500' cy='14.500' r='1.800' fill='%237ff3ff'/%3E%3Ccircle cx='19.500' cy='18.800' r='1.800' fill='%237ff3ff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div id="app">
@@ -29,13 +36,13 @@
 
   <!-- 단계 고르기 -->
   <div id="scr-select" class="scr">
-    <div class="shead"><button id="selBack" class="icon">‹</button><b>단계 고르기</b><span id="selStars" class="starsum"></span></div>
+    <div class="shead"><button id="selBack" class="icon" aria-label="뒤로">‹</button><b>단계 고르기</b><span id="selStars" class="starsum"></span></div>
     <div id="selBody"></div>
   </div>
 
   <!-- 로봇 꾸미기 -->
   <div id="scr-skin" class="scr">
-    <div class="shead"><button id="skinBack" class="icon">‹</button><b>로봇 꾸미기</b><span id="skinStars" class="starsum"></span></div>
+    <div class="shead"><button id="skinBack" class="icon" aria-label="뒤로">‹</button><b>로봇 꾸미기</b><span id="skinStars" class="starsum"></span></div>
     <canvas id="skinCv"></canvas>
     <div id="skinList"></div>
   </div>
@@ -43,12 +50,12 @@
   <!-- 게임 -->
   <div id="scr-game" class="scr">
     <div id="top">
-      <button id="gBack" class="icon">‹</button>
+      <button id="gBack" class="icon" aria-label="단계 고르기로">‹</button>
       <div id="gTitle"></div>
       <div id="hearts"></div>
       <div class="meter" id="mTime"><i class="ico clock"></i><div class="bar"><div id="timeFill"></div></div></div>
       <div class="meter" id="mBat"><i class="ico bat"></i><div class="bar"><div id="batFill"></div></div></div>
-      <button id="gSound" class="icon sm">♪</button>
+      <button id="gSound" class="icon sm" aria-label="소리">♪</button>
     </div>
     <div id="stage">
       <canvas id="cv"></canvas>
@@ -72,8 +79,8 @@
     <div id="overlay"></div>
   </div>
 </div>
-<script src="engine.js"></script>
-<script src="levels.js"></script>
-<script src="game.js"></script>
+<script src="engine.js?v=2"></script>
+<script src="levels.js?v=2"></script>
+<script src="game.js?v=2"></script>
 </body>
 </html>

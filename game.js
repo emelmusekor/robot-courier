@@ -162,6 +162,7 @@
     for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', +bs[i].dataset.g === save.grade);
     $('btnSound').textContent = save.sound ? '♪' : '✕'; $('gSound').textContent = save.sound ? '♪' : '✕';
     $('btnSound').style.opacity = $('gSound').style.opacity = save.sound ? 1 : .55;
+    $('btnSound').setAttribute('aria-pressed', !!save.sound); $('gSound').setAttribute('aria-pressed', !!save.sound);
   }
   $('gradeSeg').addEventListener('click', function (e) { var g = e.target.dataset && e.target.dataset.g; if (g) { save.grade = +g; persist(); setGradeUI(); SFX.tap(); } });
   function toggleSound() { save.sound = !save.sound; persist(); setGradeUI(); SFX.tap(); }
@@ -223,10 +224,36 @@
   function timeFor(lv) { return Math.round((45 + 7 * lv.par) * (save.grade === 5 ? 1.7 : 1)); }
   function totalBlocks() { return RC.countProg(S.prog); }
 
+  /* 만들던 블록은 이 기기에 남겨 두고, 같은 단계를 다시 열면 이어서 한다 */
+  var DKEY = 'robot-courier:draft';
+  function saveDraft() {
+    if (DEV || !S.lv) return;
+    try { if (totalBlocks()) localStorage.setItem(DKEY, JSON.stringify({ id: S.lv.id, prog: S.prog })); else clearDraft(); } catch (e) { }
+  }
+  function clearDraft() { try { localStorage.removeItem(DKEY); } catch (e) { } }
+  function readDraft(lv) {
+    if (DEV) return null;
+    try {
+      var d = JSON.parse(localStorage.getItem(DKEY)); if (!d || d.id !== lv.id) return null;
+      var ok = true, take = function (l, inF) {
+        return l.map(function (b) {
+          var o = { id: S.uid++, t: b.t }, key = { rep: 'N', if: 'I' }[b.t] || b.t;
+          if (lv.allow.indexOf(key) < 0 || (inF && b.t === 'C')) ok = false;
+          if (b.t === 'rep') { o.n = Math.max(2, Math.min(20, b.n | 0)); o.body = take(b.body, inF); }
+          if (b.t === 'if') { o.c = lv.conds.indexOf(b.c) < 0 ? lv.conds[0] : b.c; o.body = take(b.body, inF); }
+          return o;
+        });
+      };
+      var p = { main: take(d.prog.main, false), f: take(d.prog.f, true) };
+      return ok && RC.countProg(p) <= lv.lim ? p : null;
+    } catch (e) { return null; }
+  }
+
   function loadLevel(i) {
     stopRun(true);
     S.i = i; S.lv = LEVELS[i];
-    S.prog = { main: [], f: [] }; S.cursor = { list: S.prog.main, idx: 0 }; S.sel = null; S.errId = null;
+    S.prog = readDraft(LEVELS[i]) || { main: [], f: [] }; S.cursor = { list: S.prog.main, idx: S.prog.main.length }; S.sel = null; S.errId = null;
+    S.undo = null; S.hint = 0; $('btnClear').textContent = '지우기'; $('btnHint').classList.remove('call');
     S.hearts = 3; S.capStar = 3; S.fails = 0; S.tTotal = S.tLeft = timeFor(S.lv);
     $('overlay').classList.remove('on');
     var tr = RC.run(S.lv, { main: [], f: [] }, { bat: 0 }).trace[0];
@@ -245,7 +272,7 @@
       var key = { rep: 'N', W: 'W', if: 'I', C: 'C' }[S.lv.isNew];
       if (key) { var ch = $('palette').querySelector('[data-t="' + key + '"]'); if (ch) { ch.classList.add('new'); setTimeout(function () { ch.classList.remove('new'); }, 6000); } }
     }
-    if (S.lv.id === 1 && !(save.stars[1] > 0)) setBanner('블록을 눌러 순서를 만들어요', 'info', 0);
+    if (S.lv.id === 1 && !(save.stars[1] > 0) && !totalBlocks()) setBanner('블록을 눌러 순서를 만들어요', 'info', 0);
     SFX.tap(); resizeAll();
   }
 
@@ -279,6 +306,8 @@
     var n = totalBlocks(), lim = S.lv.lim;
     $('blkcount').textContent = '블록 ' + n + ' / ' + lim + '   ★★★ = ' + S.lv.par + '개 이하';
     $('blkcount').classList.toggle('full', n >= lim);
+    if (n && S.undo) { S.undo = null; $('btnClear').textContent = '지우기'; }
+    saveDraft();
     if (S.errId) { var er = document.querySelector('[data-id="' + S.errId + '"]'); if (er) er.classList.add('err'); }
   }
   function renderList(list, box) {
@@ -295,8 +324,14 @@
   function blockEl(b, list, i, lid) {
     var def = BLK[b.t], el = h('div', 'blk ' + def.cls);
     el.dataset.id = b.id; el.dataset.lid = lid; el.dataset.idx = i;
+    el.addEventListener('pointerdown', function (ev) {
+      if (S.running || drag || ev.target.closest('button')) return;
+      ev.stopPropagation();
+      if (ev.pointerType !== 'mouse' && S.sel !== b) return; // 손가락은 먼저 고른 블록만 끌 수 있다(그냥 밀면 화면이 움직인다)
+      drag = { t: b.t, x0: ev.clientX, y0: ev.clientY, on: false, id: ev.pointerId, el: el, ghost: null, mv: { b: b, list: list } };
+    });
     function select(ev) {
-      ev.stopPropagation(); if (S.running) return;
+      ev.stopPropagation(); if (S.running || movedAt > performance.now() - 250) return;
       S.cursor = { list: list, idx: i + 1 }; S.sel = S.sel === b ? null : b; renderProg(); SFX.tap();
     }
     if (b.t === 'rep' || b.t === 'if') {
@@ -333,7 +368,7 @@
     if (S.running) return;
     clearErr();
     if (totalBlocks() >= S.lv.lim) { setBanner('블록이 가득 찼어요. 줄여 봐요!', 'bad', 1800); SFX.fail(); return; }
-    if (t === 'C' && list === S.prog.f) { setBanner('요령 안에서는 요령을 못 써요', 'bad', 1800); SFX.fail(); return; }
+    if (t === 'C' && findRoot(list) === 'f') { setBanner('요령 안에서는 요령을 못 써요', 'bad', 1800); SFX.fail(); return; }
     var b = { id: S.uid++, t: t };
     if (t === 'rep') { b.n = 2; b.body = []; }
     if (t === 'if') { b.c = S.lv.conds[0]; b.body = []; }
@@ -345,7 +380,17 @@
   }
 
   /* 끌어서 넣기 */
-  var drag = null;
+  var drag = null, movedAt = -1e9;
+  function moveBlock(m, list, idx) {
+    if (S.running) return;
+    var inB = false, hasC = false;
+    (function w(b) { if (b.t === 'C') hasC = true; if (b.body) { if (b.body === list) inB = true; b.body.forEach(w); } })(m.b);
+    if (inB) return;
+    if (hasC && findRoot(list) === 'f') { setBanner('요령 안에서는 요령을 못 써요', 'bad', 1800); SFX.fail(); return; }
+    var from = m.list.indexOf(m.b); if (from < 0) return;
+    clearErr(); m.list.splice(from, 1); if (m.list === list && from < idx) idx--;
+    list.splice(idx, 0, m.b); S.cursor = { list: list, idx: idx + 1 }; S.sel = null; renderProg(); SFX.tap();
+  }
   function palDown(ev) {
     if (S.running) return;
     var el = ev.currentTarget;
@@ -366,16 +411,18 @@
     var d = drag; drag = null;
     if (d.ghost) d.ghost.remove();
     if (cancel) return;
-    if (!d.on) { insertBlock(d.t, S.cursor.list, S.cursor.idx); return; }
+    if (!d.on) { if (!d.mv) insertBlock(d.t, S.cursor.list, S.cursor.idx); return; }
+    if (d.mv) movedAt = performance.now();
+    function put(l, n) { if (d.mv) moveBlock(d.mv, l, n); else insertBlock(d.t, l, n); }
     var els = document.elementsFromPoint(ev.clientX, ev.clientY), done = false;
     for (var i = 0; i < els.length && !done; i++) {
       var el = els[i];
       if (el.dataset && el.dataset.lid !== undefined && (el.classList.contains('blk') || el.classList.contains('slot'))) {
         var list = S.lists[+el.dataset.lid], idx = +el.dataset.idx;
         if (el.classList.contains('blk')) { var r = el.getBoundingClientRect(); if (ev.clientX > r.left + r.width / 2) idx++; }
-        insertBlock(d.t, list, idx); done = true;
+        put(list, idx); done = true;
       } else if (el.dataset && el.dataset.lend !== undefined) {
-        var l2 = S.lists[+el.dataset.lend]; insertBlock(d.t, l2, l2.length); done = true;
+        var l2 = S.lists[+el.dataset.lend]; put(l2, l2.length); done = true;
       }
     }
   }
@@ -389,14 +436,44 @@
 
   $('btnClear').onclick = function () {
     if (S.running) return; clearErr();
-    S.prog = { main: [], f: [] }; S.cursor = { list: S.prog.main, idx: 0 }; S.sel = null; renderProg(); SFX.del();
+    var back = S.undo;
+    if (!back && !totalBlocks()) return;
+    var old = S.prog; S.undo = null;
+    S.prog = back || { main: [], f: [] }; S.cursor = { list: S.prog.main, idx: S.prog.main.length }; S.sel = null; renderProg(); SFX.del();
+    S.undo = back ? null : old; $('btnClear').textContent = back ? '지우기' : '되돌리기';
   };
   $('btnSpeed').onclick = function () { S.speed = S.speed === 1 ? 2 : (S.speed === 2 ? 4 : 1); $('btnSpeed').textContent = '×' + S.speed; SFX.tap(); };
   $('btnHint').onclick = function () {
+    if (S.running) return;
     var kinds = [], lv = S.lv, p = RC.parse(lv.sol);
+    $('btnHint').classList.remove('call');
+    if (S.hint > 0) { stepHint(p); return; }
+    S.hint = 1;
     (function w(l) { l.forEach(function (b) { var k = { rep: '반복', if: '만약', C: '요령', W: '기다리기' }[b.t]; if (k && kinds.indexOf(k) < 0) kinds.push(k); if (b.body) w(b.body); }); })(p.main.concat(p.f));
-    setBanner('블록 ' + lv.par + '개로 풀 수 있어요' + (kinds.length ? ' · ' + kinds.join(', ') + ' 을(를) 써 봐요' : ''), 'info', 4000); SFX.tap();
+    setBanner('블록 ' + lv.par + '개로 풀 수 있어요' + (kinds.length ? ' · 쓸 블록: ' + kinds.join(', ') : ''), 'info', 4000); SFX.tap();
   };
+  /* 힌트를 더 누르면 풀이를 앞에서부터 한 줄씩 보여 준다. 이때부터 별은 2개까지 */
+  function say(l) {
+    var out = [], NM = { F: '앞으로', L: '왼쪽 돌기', R: '오른쪽 돌기', G: '집기', D: '내려놓기', W: '기다리기', C: '요령 실행' };
+    for (var i = 0; i < l.length; i++) {
+      var b = l[i], n = 1;
+      if (b.t === 'rep') { out.push(b.n + '번 반복(' + say(b.body) + ')'); continue; }
+      if (b.t === 'if') { out.push('만약 ' + CONDL[b.c] + '이면(' + say(b.body) + ')'); continue; }
+      while (i + 1 < l.length && l[i + 1].t === b.t) { n++; i++; }
+      out.push(NM[b.t] + (n > 1 ? ' ' + n + '번' : ''));
+    }
+    return out.join(' → ');
+  }
+  function stepHint(p) {
+    var rows = [], hasBox = function (l) { return l.some(function (b) { return b.body; }); };
+    if (p.f.length) rows.push('요령: ' + say(p.f));
+    var size = hasBox(p.main) ? 2 : 3;
+    for (var i = 0; i < p.main.length; i += size) rows.push(say(p.main.slice(i, i + size)));
+    var k = Math.min(S.hint, rows.length); S.hint = Math.min(S.hint + 1, rows.length + 1);
+    if (S.capStar > 2) S.capStar = 2;
+    setBanner(k + '/' + rows.length + '  ' + rows[k - 1], 'info', 9000); SFX.tap();
+    if (k === rows.length) S.hint = 1;
+  }
   function clearErr() {
     if (S.errId) { var e = document.querySelector('[data-id="' + S.errId + '"]'); if (e) e.classList.remove('err'); S.errId = null; }
   }
@@ -515,6 +592,7 @@
       unhighlight();
       if (res.b) { S.errId = res.b.id; var er = document.querySelector('[data-id="' + res.b.id + '"]'); if (er) er.classList.add('err'); }
       S.fails++;
+      if (S.fails >= 2 && !S.hint) $('btnHint').classList.add('call');
       var m = loseHeart('run'), txt = MSG[res.reason] || '다시 해 봐요';
       setBanner(txt + (m ? ' · ' + m : '') + ' 👍 괜찮아요, 다시!', '', 3200);
       if (AUTO) { AUTO.res.push('X' + S.lv.id); document.title = 'AUTO FAIL ' + S.lv.id + ' ' + res.reason; return; }
@@ -528,7 +606,7 @@
     unhighlight();
     var blocks = RC.countProg(S.prog), stars = Math.min(RC.starsFor(S.lv, blocks), S.capStar);
     var prev = save.stars[S.lv.id] || 0, firstTime = !(prev > 0);
-    if (stars > prev) save.stars[S.lv.id] = stars; persist();
+    if (stars > prev) save.stars[S.lv.id] = stars; persist(); clearDraft();
     SFX.win();
     if (AUTO) {
       AUTO.res.push(S.lv.id + ':' + stars); document.title = 'AUTO ' + AUTO.res.join(' ');
@@ -536,7 +614,7 @@
     }
     var ov = $('overlay'); ov.innerHTML = ''; ov.classList.add('on');
     var pop = h('div', 'pop');
-    pop.appendChild(h('h2', '', stars === 3 ? '완벽해요!' : (S.fails ? '해냈어요!' : '배달 성공!')));
+    pop.appendChild(h('h2', '', firstTime && nextAllDone() ? '30단계 모두 배달 완료!' : stars === 3 ? '완벽해요!' : (S.fails ? '해냈어요!' : '배달 성공!')));
     var st = h('div', 'stars');
     for (var i = 0; i < 3; i++) {
       (function (i) {
@@ -552,7 +630,7 @@
     var lines = [];
     lines.push('블록 ' + blocks + '개');
     if (stars < 3 && S.capStar === 3) lines.push('블록 ' + S.lv.par + '개 이하면 별 3개!');
-    else if (stars < 3) lines.push('하트를 지키면 별 3개도 가능해요');
+    else if (stars < 3) lines.push('하트를 지키고 힌트 없이 풀면 별 3개!');
     if (S.fails && stars >= 2) lines.push('실수해도 포기하지 않았어요!');
     pop.appendChild(h('p', '', lines.join(' · ')));
     var nu = skinUnlockedNow(prev, stars);
@@ -564,6 +642,7 @@
     go.onclick = function () { ov.classList.remove('on'); if (last) show('select'); else loadLevel(S.i + 1); };
     btns.appendChild(again); btns.appendChild(go); pop.appendChild(btns); ov.appendChild(pop);
   }
+  function nextAllDone() { return LEVELS.every(function (l) { return save.stars[l.id] > 0; }); }
   function skinUnlockedNow(prev, stars) {
     var after = totalStars(), before = after - Math.max(0, stars - prev);
     for (var i = 0; i < SKINS.length; i++) if (SKINS[i].need > before && SKINS[i].need <= after) return SKINS[i].n;
