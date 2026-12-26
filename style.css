@@ -20,12 +20,12 @@ button{font-family:inherit;color:#fff;border:0;cursor:pointer}
 /* 시작 */
 #scr-title{align-items:center;justify-content:center}
 #titleCv{position:absolute;inset:0;width:100%;height:100%}
-.tbox{position:relative;z-index:2;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:26vh}
+.tbox{position:relative;z-index:2;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px;margin-bottom:28vh}
 h1{margin:0;font-size:clamp(34px,9vw,64px);font-weight:900;letter-spacing:-1px;text-shadow:0 4px 0 #0a1230,0 8px 20px #0008}
 h1 span{color:#ffd34a}
 .trow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
 .seg{display:flex;background:#ffffff1f;border-radius:999px;padding:3px}
-.seg button{background:transparent;padding:7px 14px;border-radius:999px;font-weight:800;font-size:15px;opacity:.7}
+.seg button{background:transparent;padding:7px 14px;border-radius:999px;font-weight:800;font-size:15px;opacity:.9;min-height:38px}
 .seg button.on{background:#fff;color:#16275c;opacity:1}
 #tLink{position:absolute;right:12px;bottom:10px;color:#ffffffcc;font-size:14px;text-decoration:none;z-index:3;padding:10px}
 
@@ -140,3 +140,5 @@ h1 span{color:#ffd34a}
 @media (max-height:520px) and (min-aspect-ratio:1/1){
   #scr-game.on{grid-template-columns:minmax(0,1fr) 400px}
 }
+/* 가로로 눕힌 휴대폰 */
+@media(max-height:480px){.tbox{gap:7px;margin-bottom:33vh}.tbox h1{font-size:34px}.tbox .big{padding:8px 28px;font-size:20px}.tbox .mid{padding:7px 16px;font-size:15px}}
