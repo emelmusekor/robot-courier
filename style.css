@@ -52,18 +52,24 @@ h1 span{color:#ffd34a}
 
 /* 게임 */
 #scr-game{flex-direction:column}
-#top{display:flex;align-items:center;gap:8px;padding:6px 8px;flex:none;position:relative;z-index:3}
+#top{display:flex;align-items:center;gap:8px;padding:6px 8px;flex:none;position:relative;z-index:5}
 #gTitle{font-weight:900;font-size:clamp(14px,3.8vw,19px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}
 #gTitle small{display:block;font-size:12px;color:#ffffffaa;font-weight:700}
 #hearts{font-size:18px;letter-spacing:1px;color:#ff5a7a;flex:none;text-shadow:0 2px 0 #0006}
 #hearts .off{color:#ffffff33}
-.meter{display:flex;align-items:center;gap:4px;flex:none}
-.meter .bar{width:clamp(30px,8vw,96px);height:12px;border-radius:7px;background:#00000055;overflow:hidden;border:1px solid #ffffff33}
-.meter .bar>div{height:100%;width:100%;border-radius:6px;background:#3ecf8e;transition:width .25s}
+.meter{display:flex;align-items:center;gap:7px;flex:none;min-height:44px;padding:0;background:none;color:#fff;font-size:15px;font-weight:900;white-space:nowrap}
+.meter .bar{position:relative;width:96px;height:14px;border-radius:7px;background:#00000055;border:1px solid #ffffff55}
+.meter .bar i{display:block;height:100%;width:100%;border-radius:6px;background:#3ecf8e;transition:width .25s}
+/* 배터리는 건전지 모양 */
+#mBat{margin-right:5px}
+#mBat .bar{border-radius:4px}#mBat .bar i{border-radius:3px}
+#mBat .bar::after{content:"";position:absolute;right:-5px;top:2px;bottom:2px;width:4px;border-radius:0 2px 2px 0;background:#ffffff88}
+.meter.look .bar{outline:3px solid #ffc02e;outline-offset:3px}
+/* 막대가 무엇인지 알려 주는 말풍선 */
+#tip{position:absolute;left:0;top:100%;margin-top:2px;width:max-content;max-width:calc(100% - 16px);padding:8px 14px;border-radius:12px;background:#ffc02e;color:#3d2100;font-size:16px;font-weight:900;word-break:keep-all;box-shadow:0 4px 0 #0004;pointer-events:none;visibility:hidden;opacity:0;transform:translateY(-6px);transition:.2s}
+#tip.on{visibility:visible;opacity:1;transform:none}
+#tip::before{content:"";position:absolute;left:var(--tail,20px);margin-left:-8px;top:-8px;border:8px solid transparent;border-top:0;border-bottom-color:#ffc02e}
 #batFill{background:#ffc02e}
-.ico{width:16px;height:16px;display:inline-block;background-size:contain;background-repeat:no-repeat}
-.ico.clock{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23fff'/%3E%3Cpath d='M8 3v5l3 2' stroke='%2316275c' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")}
-.ico.bat{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='4' width='12' height='8' rx='2' fill='%23ffd34a'/%3E%3Crect x='13' y='6' width='2' height='4' fill='%23ffd34a'/%3E%3Cpath d='M8 5l-2 3h2l-1 3 3-4H8z' fill='%2316275c'/%3E%3C/svg%3E")}
 #timeFill.low{background:#ff5a5a;animation:blink .5s infinite}
 @keyframes blink{50%{opacity:.4}}
 #stage{position:relative;flex:1 1 0;min-height:0;min-width:0}
@@ -116,11 +122,14 @@ h1 span{color:#ffd34a}
 .blk.box{flex-wrap:wrap;height:auto;min-height:38px;padding:4px 6px 5px;align-items:flex-start;gap:4px;cursor:default;white-space:normal}
 .blk.box .bh{display:flex;align-items:center;gap:5px;height:36px;cursor:pointer;font-size:14px}
 .blk.box .bb{display:flex;flex-wrap:wrap;gap:5px;align-items:center;background:#00000033;border-radius:10px;padding:4px;min-height:36px;min-width:50px;flex:1 1 auto}
-.blk .sm{width:34px;height:34px;border-radius:50%;background:#ffffff40;font-size:20px;font-weight:900;line-height:1;flex:none}
+.blk .sm{position:relative;width:34px;height:34px;border-radius:50%;background:#ffffff40;font-size:20px;font-weight:900;line-height:1;flex:none}
 .blk .nn{min-width:20px;text-align:center;font-size:17px}
 .blk .cc{background:#fff;color:#0f6b46;border-radius:9px;padding:7px 10px;font-size:14px;font-weight:800;box-shadow:0 2px 0 #0004}
 .blk.sel{outline:3px solid #fff;outline-offset:1px;touch-action:none;z-index:3}
 .blk .del{position:absolute;right:-12px;top:-15px;width:34px;height:34px;border-radius:50%;background:#e03131;font-size:16px;font-weight:900;box-shadow:0 2px 0 #0006;z-index:3}
+/* 보이는 크기는 그대로 두고 누르는 자리만 44px로 */
+.blk .sm::before{content:"";position:absolute;inset:-5px -7px}
+.blk .del::before{content:"";position:absolute;inset:-8px 0 -2px -10px}
 .blk.hot{outline:4px solid #ffd34a;filter:brightness(1.25);z-index:2}
 .blk.err{outline:4px solid #ff4d4d;animation:blink .4s 4}
 /* 달리는 동안: 반복은 몇 번째인지, 만약은 답 */
@@ -173,13 +182,12 @@ h1 span{color:#ffd34a}
   #stage{grid-column:1;grid-row:2}
   #panel{grid-column:2;grid-row:2;height:auto;flex:none;border-top:0;border-left:2px solid #ffffff22}
   #overlay{grid-column:1/3;grid-row:1/3}
-  .meter .bar{width:96px}
   #palette .blk{height:46px;font-size:17px}
 }
 @media (max-height:520px) and (min-aspect-ratio:1/1){
   #scr-game.on{grid-template-columns:minmax(0,1fr) 400px}
 }
 /* 휴대폰: 단계 이름이 잘리지 않게 두 줄까지 */
-@media(max-width:480px){#gTitle{white-space:normal;font-size:14px;line-height:1.2;max-height:2.4em;word-break:keep-all}#gTitle small{display:none}#top{gap:6px}.meter .bar{width:28px}}
+@media(max-width:480px){#gTitle{white-space:normal;font-size:14px;line-height:1.2;max-height:2.4em;word-break:keep-all}#gTitle small{display:none}#top{gap:6px}#top .meter{flex-direction:column;justify-content:center;gap:4px;font-size:13px;line-height:1.1}.meter .bar{width:40px;height:12px}#tip{font-size:15px}.tipping #banner{visibility:hidden}.rsay{font-size:15px;line-height:1.25;white-space:normal;max-width:168px;word-break:keep-all}}
 /* 가로로 눕힌 휴대폰 */
 @media(max-height:480px){.tbox{gap:7px;margin-bottom:33vh}.tbox h1{font-size:34px}.tbox .big{padding:8px 28px;font-size:20px}.tbox .mid{padding:7px 16px;font-size:15px}}

@@ -218,7 +218,7 @@
   var CONDL = { wall: '앞이 벽', clear: '앞이 길', parcel: '택배 위', zone: '도착 칸', danger: '장애물 옴' };
 
   /* ---------- 게임 상태 ---------- */
-  var S = { lv: null, i: 0, prog: { main: [], f: [] }, cursor: null, sel: null, uid: 1, running: false, hearts: 3, capStar: 3, fails: 0, tLeft: 0, tTotal: 1, lists: [], speed: 1, errId: null, used: 0, calm: 0 };
+  var S = { lv: null, i: 0, prog: { main: [], f: [] }, cursor: null, sel: null, uid: 1, running: false, hearts: 3, capStar: 3, fails: 0, tLeft: 0, tTotal: 1, lists: [], speed: 1, errId: null, used: 0, calm: 0, tipped: {} };
   var V = null; // 화면에 보이는 상태
 
   function timeFor(lv) { return Math.round((45 + 7 * lv.par) * (save.grade === 5 ? 1.7 : 1)); }
@@ -261,7 +261,7 @@
     $('gTitle').innerHTML = '';
     $('gTitle').appendChild(document.createTextNode(S.lv.id + '. ' + S.lv.name));
     var sm = h('small', '', CH[S.lv.ch - 1].id + '장 ' + CH[S.lv.ch - 1].name); $('gTitle').appendChild(sm);
-    buildPalette(); renderProg(); updateHUD(); setBanner('', '');
+    buildPalette(); renderProg(); updateHUD(); setBanner('', ''); S.tipped = {}; tip();
     $('cardF').style.display = S.lv.allow.indexOf('C') >= 0 ? '' : 'none';
     $('btnRun').textContent = '▶ 출발!'; $('btnRun').classList.remove('stop');
     var nb = $('newblk'); nb.classList.remove('show');
@@ -500,10 +500,25 @@
     if (batUsed !== undefined) S.used = batUsed;
     $('batFill').style.width = Math.max(0, (1 - S.used / S.lv.bat) * 100) + '%';
   }
+  // 막대가 처음 줄어들 때 무엇인지 알려 준다. 1단계에서는 늘, 다른 단계에서는 이 기기에서 한 번만. 막대를 누르면 언제든 나온다
+  var TIP = { mTime: '시간이 다 되면 하트가 하나 줄어요', mBat: '로봇이 움직일 때마다 줄고, 다 쓰면 멈춰요' }, TKEY = 'robot-courier:tip', tipSeen = '', tipTimer = null;
+  try { tipSeen = localStorage.getItem(TKEY) || ''; } catch (e) { }
+  function tip(id) {
+    clearTimeout(tipTimer); ['mTime', 'mBat'].forEach(function (k) { $(k).classList.toggle('look', k === id); });
+    document.body.classList.toggle('tipping', !!id);
+    var t = $('tip'); t.classList.toggle('on', !!id); if (!id) return;
+    t.textContent = TIP[id];
+    var a = $('top').getBoundingClientRect(), r = $(id).getBoundingClientRect(), c = r.left + r.width / 2 - a.left, x = Math.max(8, Math.min(a.width - t.offsetWidth - 8, c - t.offsetWidth / 2));
+    t.style.left = x + 'px'; t.style.setProperty('--tail', (c - x) + 'px');
+    S.tipped[id] = 1; tipTimer = setTimeout(tip, 4000);
+    if (tipSeen.indexOf(id) < 0) { tipSeen += id; try { localStorage.setItem(TKEY, tipSeen); } catch (e) { } }
+  }
+  function firstTip(id) { if (!S.tipped[id] && (S.lv.id === 1 || tipSeen.indexOf(id) < 0)) tip(id); }
+  ['mTime', 'mBat'].forEach(function (k) { $(k).onclick = function () { tip(k); }; });
   var timerId = setInterval(function () {
     if (document.hidden || screen !== 'game' || S.running || Q.has('auto') || Q.has('notimer') || $('overlay').classList.contains('on') || !S.lv) return;
     if (RP && performance.now() < S.calm) return; // 되감아 보는 동안은 시간이 멈춘다
-    S.tLeft -= .2; updateHUD();
+    S.tLeft -= .2; updateHUD(); if (S.tLeft < S.tTotal * .85 && !$('banner').classList.contains('show')) firstTip('mTime');
     if (S.tLeft <= 0) { loseHeart('time'); }
   }, 200);
 
@@ -534,7 +549,7 @@
     $('btnRun').textContent = '■ 멈춰'; $('btnRun').classList.add('stop');
     $('btnClear').disabled = true;
     V = newView(res.trace[0]); setBanner('', '');
-    updateHUD(0); rpStart(res.trace);
+    updateHUD(0); firstTip('mBat'); rpStart(res.trace);
     tickRun(true);
   }
   function stepMs() { return 460 / S.speed / (Q.has('auto') ? 8 : 1); }

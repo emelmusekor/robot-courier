@@ -12,7 +12,7 @@
 <meta property="og:image" content="https://emelmusekor.github.io/shots/robot-courier.webp">
 <meta property="og:url" content="https://emelmusekor.github.io/robot-courier/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316275c'/%3E%3Crect x='5' y='8' width='22' height='17' rx='5' fill='%234aa3ff'/%3E%3Crect x='14' y='11' width='11' height='11' rx='3' fill='%2314203f'/%3E%3Ccircle cx='19.500' cy='14.500' r='1.800' fill='%237ff3ff'/%3E%3Ccircle cx='19.500' cy='18.800' r='1.800' fill='%237ff3ff'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div id="app">
@@ -54,9 +54,10 @@
       <button id="gBack" class="icon" aria-label="단계 고르기로">‹</button>
       <div id="gTitle"></div>
       <div id="hearts"></div>
-      <div class="meter" id="mTime"><i class="ico clock"></i><div class="bar"><div id="timeFill"></div></div></div>
-      <div class="meter" id="mBat"><i class="ico bat"></i><div class="bar"><div id="batFill"></div></div></div>
+      <button class="meter" id="mTime">시간<span class="bar"><i id="timeFill"></i></span></button>
+      <button class="meter" id="mBat">배터리<span class="bar"><i id="batFill"></i></span></button>
       <button id="gSound" class="icon sm" aria-label="소리">♪</button>
+      <div id="tip" role="status"></div>
     </div>
     <div id="stage">
       <canvas id="cv"></canvas>
@@ -88,6 +89,6 @@
 </div>
 <script src="engine.js?v=3"></script>
 <script src="levels.js?v=2"></script>
-<script src="game.js?v=5"></script>
+<script src="game.js?v=6"></script>
 </body>
 </html>

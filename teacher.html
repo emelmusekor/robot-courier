@@ -66,7 +66,7 @@ code{background:#fff;padding:2px 6px;border-radius:5px}
 <h2>별과 하트</h2>
 <ul>
 <li>정해 둔 블록 수 안에 풀면 별 3개, 두 개를 더 쓰면 2개, 그보다 많으면 1개입니다.</li>
-<li>로봇이 실패하거나 시간이 다 되면 하트가 하나 줄고, 세 번이면 그 판의 별은 2개까지입니다. 되감아 보는 동안에는 시간이 멈춥니다.</li>
+<li>로봇이 실패하거나 시간이 다 되면 하트가 하나 줄고, 세 번이면 그 판의 별은 2개까지입니다. 되감아 보는 동안에는 시간이 멈춥니다. 배터리는 로봇이 한 번 움직일 때마다 줄고, 다 떨어지면 실패합니다.</li>
 <li>힌트를 처음 누르면 쓸 블록을 알려 주고, 더 누르면 풀이를 앞에서부터 조금씩 보여 줍니다. 풀이를 보면 별은 2개까지입니다.</li>
 <li>시작 화면에서 5학년을 고르면 시간이 더 넉넉합니다.</li>
 </ul>
@@ -96,7 +96,9 @@ function pick(){
   const l=LV[n-1],u=`${base}?stage=${n}`;drawMap(l);
   $('#what').innerHTML=`${n}단계 ${l.name}<small>블록 ${l.par}개로 풀 수 있습니다</small>`;$('#url').value=u;$('#try').href=`index.html?stage=${n}`;QR.draw($('#qr'),u,6);
 }
-$('#list').onclick=e=>{const b=e.target.closest('button');if(b){n=+b.dataset.n;pick()}};
+$('#list').onclick=e=>{const b=e.target.closest('button');if(b){n=+b.dataset.n;pick();up()}};
+// 좁은 화면에서는 QR이 목록 위에 있으니 고른 뒤 그 자리로 올라간다
+function up(){const s=$('.send');if(getComputedStyle(s).order==='-1'&&s.getBoundingClientRect().top<0)s.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}
 $('#copy').onclick=async()=>{const i=$('#url');let ok=false;try{await navigator.clipboard.writeText(i.value);ok=true}catch(e){i.focus();i.select();try{ok=document.execCommand('copy')}catch(x){}}
   $('#copy').textContent=ok?'복사했습니다':'주소를 길게 눌러 복사하세요';setTimeout(()=>$('#copy').textContent='주소 복사',1800)};
 pick();
