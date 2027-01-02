@@ -107,37 +107,66 @@
     if (extra) for (var k in extra) f[k] = extra[k];
     return f;
   }
+  /* 걸음마다 지금 어느 반복의 몇 번째인지(at)와 이번 바퀴에 물은 조건의 답(ask)도 적는다.
+     블록을 다 하고도 택배가 있으면 끝에 'end' 걸음을 하나 더한다 */
   function run(lv, prog, opt) {
     opt = opt || {};
     var bat = opt.bat !== undefined ? opt.bat : lv.bat;
-    var st = init(lv), trace = [frame(lv, st, null, 'start')], steps = 0, res = null;
+    var st = init(lv), trace = [], steps = 0, res = null;
+    var at = [], ask = {}, late = null, calls = 0;
+    function copy(o) { var q = {}; for (var k in o) q[k] = o[k]; return q; }
+    function note(s, b, act, fail) {
+      trace.push(frame(lv, s, b, act, { at: at.slice(), ask: copy(ask) }));
+      if (fail) trace[trace.length - 1].fail = fail;
+      late = null;
+    }
     function prim(b) {
       if (res) return false;
-      if (steps >= bat) { res = { ok: false, reason: 'battery', b: b }; trace.push(frame(lv, st, b, b.t, { fail: 'battery' })); return false; }
+      if (steps >= bat) { res = { ok: false, reason: 'battery', b: b }; note(st, b, b.t, 'battery'); return false; }
       steps++;
       var r = apply(lv, st, b.t);
       if (r.bad) {
         res = { ok: false, reason: r.bad, b: b };
-        trace.push(frame(lv, r.s, b, b.t, { fail: r.bad }));
+        note(r.s, b, b.t, r.bad);
         return false;
       }
       st = r.s;
-      trace.push(frame(lv, st, b, b.t));
+      note(st, b, b.t);
       if (st.del >= lv.total) { res = { ok: true, b: b }; return false; }
       return true;
+    }
+    function inside(where, list, inF) {
+      var keep = ask, ok;
+      ask = copy(keep); at.push(where);
+      ok = exec(list, inF);
+      at.pop(); ask = keep;
+      return ok;
     }
     function exec(list, inF) {
       for (var i = 0; i < list.length; i++) {
         var b = list[i];
-        if (b.t === 'rep') { for (var k = 0; k < b.n; k++) if (!exec(b.body, inF)) return false; }
-        else if (b.t === 'if') { if (cond(lv, st, b.c)) { if (!exec(b.body, inF)) return false; } }
-        else if (b.t === 'C') { if (!inF) { if (!exec(prog.f, true)) return false; } }
+        if (b.t === 'rep') {
+          for (var k = 1; k <= b.n; k++) {
+            var was = steps;
+            if (!inside({ id: b.id, k: k, n: b.n }, b.body, inF)) return false;
+            if (steps === was && k < b.n - 1) k = b.n - 1; // 한 바퀴에 아무 일도 없으면 뒤 바퀴도 같으니 마지막 바퀴로
+          }
+        }
+        else if (b.t === 'if') {
+          var yes = cond(lv, st, b.c); ask[b.id] = yes; late = { at: at.slice(), ask: copy(ask) };
+          if (yes && !exec(b.body, inF)) return false;
+        }
+        else if (b.t === 'C') { if (!inF && !inside({ id: b.id, call: ++calls }, prog.f, true)) return false; }
         else if (!prim(b)) return false;
       }
       return true;
     }
+    note(st, null, 'start');
     exec(prog.main, false);
-    if (!res) res = { ok: false, reason: 'incomplete' };
+    if (!res) {
+      res = { ok: false, reason: 'incomplete' };
+      trace.push(frame(lv, st, null, 'end', late || { at: [], ask: {} }));
+    }
     res.steps = steps; res.trace = trace; res.final = st;
     return res;
   }

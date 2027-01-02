@@ -218,7 +218,7 @@
   var CONDL = { wall: '앞이 벽', clear: '앞이 길', parcel: '택배 위', zone: '도착 칸', danger: '장애물 옴' };
 
   /* ---------- 게임 상태 ---------- */
-  var S = { lv: null, i: 0, prog: { main: [], f: [] }, cursor: null, sel: null, uid: 1, running: false, hearts: 3, capStar: 3, fails: 0, tLeft: 0, tTotal: 1, lists: [], speed: 1, errId: null };
+  var S = { lv: null, i: 0, prog: { main: [], f: [] }, cursor: null, sel: null, uid: 1, running: false, hearts: 3, capStar: 3, fails: 0, tLeft: 0, tTotal: 1, lists: [], speed: 1, errId: null, used: 0, calm: 0 };
   var V = null; // 화면에 보이는 상태
 
   function timeFor(lv) { return Math.round((45 + 7 * lv.par) * (save.grade === 5 ? 1.7 : 1)); }
@@ -311,6 +311,7 @@
     if (n && S.undo) { S.undo = null; $('btnClear').textContent = '지우기'; }
     saveDraft();
     if (S.errId) { var er = document.querySelector('[data-id="' + S.errId + '"]'); if (er) er.classList.add('err'); }
+    if (RP && !RP.live) { if (JSON.stringify(S.prog) !== RP.sig) rpClose(true); else showBlock(RP.tr[RP.k], true); }
   }
   function renderList(list, box) {
     var lid = lidOf(list); box.dataset.lend = lid;
@@ -335,6 +336,7 @@
     function select(ev) {
       ev.stopPropagation(); if (S.running || movedAt > performance.now() - 250) return;
       S.cursor = { list: list, idx: i + 1 }; S.sel = S.sel === b ? null : b; renderProg(); SFX.tap();
+      if (RP && !RP.live && S.sel) lookAt(b);
     }
     if (b.t === 'rep' || b.t === 'if') {
       el.classList.add('box');
@@ -343,12 +345,13 @@
         var mi = h('button', 'sm', '−'), pl = h('button', 'sm', '+'), nn = h('span', 'nn', String(b.n));
         mi.onclick = function (ev) { ev.stopPropagation(); if (S.running) return; b.n = Math.max(2, b.n - 1); renderProg(); SFX.tap(); };
         pl.onclick = function (ev) { ev.stopPropagation(); if (S.running) return; b.n = Math.min(20, b.n + 1); renderProg(); SFX.tap(); };
-        hd.appendChild(h('span', '', '↻')); hd.appendChild(mi); hd.appendChild(nn); hd.appendChild(pl); hd.appendChild(h('span', '', '번 반복'));
+        var ct = h('span', 'cnt'); ct.appendChild(mi); ct.appendChild(nn); ct.appendChild(pl);
+        hd.appendChild(h('span', '', '↻')); hd.appendChild(ct); hd.appendChild(h('span', '', '번 반복'));
       } else {
         hd.appendChild(h('span', '', '? 만약'));
         var cc = h('button', 'cc', CONDL[b.c]);
         cc.onclick = function (ev) { ev.stopPropagation(); if (S.running) return; var cs = S.lv.conds; b.c = cs[(cs.indexOf(b.c) + 1) % cs.length]; renderProg(); SFX.tap(); };
-        hd.appendChild(cc); hd.appendChild(h('span', '', '이면'));
+        hd.appendChild(cc); hd.appendChild(h('span', 'ans', '이면'));
       }
       hd.onclick = select;
       el.appendChild(hd);
@@ -494,43 +497,44 @@
     var hs = ''; for (var i = 0; i < 3; i++) hs += '<span class="' + (i < S.hearts ? '' : 'off') + '">♥</span>';
     $('hearts').innerHTML = hs;
     var tf = $('timeFill'); tf.style.width = Math.max(0, S.tLeft / S.tTotal * 100) + '%'; tf.classList.toggle('low', S.tLeft < 15);
-    var used = batUsed || 0; $('batFill').style.width = Math.max(0, (1 - used / S.lv.bat) * 100) + '%';
+    if (batUsed !== undefined) S.used = batUsed;
+    $('batFill').style.width = Math.max(0, (1 - S.used / S.lv.bat) * 100) + '%';
   }
   var timerId = setInterval(function () {
     if (document.hidden || screen !== 'game' || S.running || Q.has('auto') || Q.has('notimer') || $('overlay').classList.contains('on') || !S.lv) return;
+    if (RP && performance.now() < S.calm) return; // 되감아 보는 동안은 시간이 멈춘다
     S.tLeft -= .2; updateHUD();
     if (S.tLeft <= 0) { loseHeart('time'); }
   }, 200);
 
   function loseHeart(reason) {
     S.hearts--;
-    var msg = reason === 'time' ? '배송 시간이 끝났어요! 다시 해 봐요' : null;
-    if (S.hearts <= 0) { S.hearts = 3; S.capStar = 2; msg = (msg ? msg + ' · ' : '') + '하트 충전! (이번엔 별 최대 2개)'; }
+    var full = '';
+    if (S.hearts <= 0) { S.hearts = 3; S.capStar = 2; full = '하트를 다시 채웠어요. 이번에는 별을 2개까지 받아요'; }
     S.tLeft = S.tTotal;
-    if (reason === 'time') { setBanner(msg, '', 3200); SFX.fail(); if (V) V.shake = 1; }
+    if (reason === 'time') { setBanner('배송 시간이 끝났어요' + (full ? '. ' + full : ''), '', 3200); SFX.fail(); if (V) V.shake = 1; }
+    else if (full) setBanner(full, 'info', 3400);
     updateHUD();
-    return msg;
   }
 
   /* ---------- 실행 ---------- */
   var MSG = {
-    wall: '벽에 쿵! 다시 해 봐요', nothing: '여기엔 집을 택배가 없어요', full: '더 들 수 없어요',
-    empty: '들고 있는 택배가 없어요', nozone: '도착 칸에서 내려놓아요', hit: '순찰봇에 부딪혔어요!',
-    battery: '배터리가 다 떨어졌어요', incomplete: '아직 택배가 남았어요'
+    wall: '벽에 쿵! 앞이 막혔어요', nothing: '여기에는 집을 택배가 없어요', empty: '들고 있는 택배가 없어요',
+    nozone: '초록 칸에서만 내려놓을 수 있어요', hit: '순찰봇에 부딪혔어요', battery: '배터리가 다 떨어졌어요'
   };
   var run = null;
   function onRun() {
     if (S.running) { stopRun(false); return; }
     ac();
     if (!S.prog.main.length) { setBanner('먼저 블록을 넣어 봐요', 'info', 1800); return; }
-    clearErr(); S.sel = null; renderProg();
+    rpClose(false); clearErr(); S.sel = null; renderProg();
     var res = RC.run(S.lv, S.prog);
     run = { res: res, i: 0 };
     S.running = true; document.getElementById('panel').style.pointerEvents = 'auto';
     $('btnRun').textContent = '■ 멈춰'; $('btnRun').classList.add('stop');
     $('btnClear').disabled = true;
     V = newView(res.trace[0]); setBanner('', '');
-    updateHUD(0);
+    updateHUD(0); rpStart(res.trace);
     tickRun(true);
   }
   function stepMs() { return 460 / S.speed / (Q.has('auto') ? 8 : 1); }
@@ -541,23 +545,23 @@
     if (!first) {
       run.i++;
       var fr = run.res.trace[run.i];
-      applyFrame(fr);
+      applyFrame(fr); rpTile(run.i); rpMark(run.i);
       if (run.i >= run.res.trace.length - 1) { runTimer = setTimeout(finishRun, stepMs() + 120); return; }
     }
     runTimer = setTimeout(function () { tickRun(false); }, first ? 250 : stepMs());
   }
-  function applyFrame(fr) {
+  function moveView(fr, dur) {
     var now = performance.now(), v = V;
-    var e = frameE(now); // 현재 보이는 위치를 시작점으로
-    v.prev = interp(v.prev, v.cur, e);
+    v.prev = interp(v.prev, v.cur, frameE(now)); // 지금 보이는 자리에서 이어서
     v.angFrom = v.ang;
     var dd = ((fr.d - v.cur.d) % 4 + 4) % 4, delta = dd === 3 ? -1 : (dd === 2 ? 2 : dd);
     v.ang += delta;
-    v.cur = fr; v.t0 = now; v.dur = Math.max(80, stepMs() * .85);
-    v.lastAct = fr.act;
-    if (fr.b) highlight(fr.b.id);
+    v.cur = fr; v.t0 = now; v.dur = dur; v.lastAct = fr.act;
     updateHUD(fr.t);
-    var prevDel = v.prev.del;
+  }
+  function applyFrame(fr) {
+    moveView(fr, Math.max(80, stepMs() * .85)); showBlock(fr);
+    var now = V.t0, v = V; v.fwd = true;
     if (fr.fail) {
       if (fr.fail === 'wall') v.bump = { t0: now };
       v.shake = 1; v.flash = 1; SFX.fail();
@@ -571,37 +575,123 @@
     if (!a || !b) return b;
     return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, d: b.d, hold: b.hold, del: b.del, pk: b.pk, obs: b.obs.map(function (o, i) { var p = a.obs[i] || o; return [p[0] + (o[0] - p[0]) * e, p[1] + (o[1] - p[1]) * e]; }), t: b.t };
   }
-  function frameE(now) { var e = Math.min(1, (now - V.t0) / V.dur); return e < .5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2; }
-  function highlight(id) {
-    var o = document.querySelector('.blk.hot'); if (o) o.classList.remove('hot');
-    var el = document.querySelector('[data-id="' + id + '"]'); if (el) { el.classList.add('hot'); if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+  function frameE(now) { var e = Math.max(0, Math.min(1, (now - V.t0) / V.dur)); return e < .5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2; }
+  function blkOf(id) { return document.querySelector('#progwrap [data-id="' + id + '"]'); }
+  /* 그 걸음에 한 블록을 밝히고, 둘러싼 반복에는 몇 번째인지, 만약에는 답을 적는다 */
+  function showBlock(fr, still) {
+    unhighlight();
+    if (!fr) return;
+    fr.at.forEach(function (w) {
+      var el = blkOf(w.id); if (!el) return;
+      el.classList.add('on'); if (w.k) el.querySelector('.cnt').dataset.now = w.k + ' / ' + w.n;
+    });
+    for (var id in fr.ask) { var q = blkOf(id); if (q) q.classList.add(fr.ask[id] ? 'yes' : 'no'); }
+    var hot = fr.b && blkOf(fr.b.id);
+    if (hot) { hot.classList.add('hot'); if (!still && hot.scrollIntoView) hot.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   }
-  function unhighlight() { var o = document.querySelectorAll('.blk.hot'); for (var i = 0; i < o.length; i++) o[i].classList.remove('hot'); }
+  function unhighlight() { var o = document.querySelectorAll('#progwrap .blk'); for (var i = 0; i < o.length; i++) o[i].classList.remove('hot', 'on', 'yes', 'no'); }
 
+  function toStart() { if (S.lv && V) { V = newView(RC.run(S.lv, { main: [], f: [] }, { bat: 0 }).trace[0]); updateHUD(0); } }
   function stopRun(silent) {
     clearTimeout(runTimer);
     if (!S.running && !silent) return;
-    S.running = false; run = null; unhighlight();
+    var done = !silent && run ? run.i : 0;
+    S.running = false; run = null;
     $('btnRun').textContent = '▶ 출발!'; $('btnRun').classList.remove('stop'); $('btnClear').disabled = false;
-    if (S.lv && V) { V = newView(RC.run(S.lv, { main: [], f: [] }, { bat: 0 }).trace[0]); updateHUD(0); }
+    if (done) { RP.tr = RP.tr.slice(0, done + 1); rpOpen(); return; } // 멈추면 거기까지 되감아 볼 수 있다
+    rpClose(false); ghost = null; unhighlight(); toStart();
   }
+
+  /* ---------- 걸음 줄 ----------
+     달리는 동안 로봇이 한 일을 한 칸씩 늘어놓는다. 멈춘 뒤에는 칸을 눌러 그때로 돌아가 본다.
+     블록을 바꾸면 줄은 닫히고, 지난번에 간 길만 지도에 옅게 둔다 */
+  var RP = null;    // { tr: 걸음들, k: 보고 있는 걸음, live: 달리는 중, sig: 그때의 블록, h: 줄의 높이 }
+  var ghost = null; // 지난번에 간 길
+  var rpBox = $('replay'), strip = $('rpStrip');
+  function rpStart(tr) {
+    var deep = 0; tr.forEach(function (f) { deep = Math.max(deep, f.at.length); });
+    RP = { tr: tr, k: 0, live: true, sig: JSON.stringify(S.prog), open: [], tiles: [], h: 0 }; ghost = null;
+    strip.innerHTML = ''; strip.style.height = 55 + 19 * Math.min(deep, 3) + 'px';
+    rpBox.className = 'on live'; RP.h = Math.max(stripRoom(), rpBox.offsetHeight + 20);
+    rpTile(0); rpMark(0);
+  }
+  function rpTile(i) {
+    var fr = RP.tr[i], at = fr.at.slice(-3), open = RP.open, p = 0, key = function (w) { return w.id + (w.k ? '.' + w.k : '*' + w.call); };
+    while (p < open.length && p < at.length && open[p].key === key(at[p])) p++;
+    open.length = p;
+    for (; p < at.length; p++) {
+      var g = h('div', 'rg' + (at[p].k ? '' : ' fn') + (p % 2 ? ' odd' : '')), row = h('div', 'rr');
+      g.appendChild(h('b', '', at[p].k ? at[p].k + '번째' : '요령')); g.appendChild(row);
+      (p ? open[p - 1].row : strip).appendChild(g); open.push({ key: key(at[p]), row: row });
+    }
+    var nm = fr.b ? BLK[fr.b.t].l.split(' ') : null;
+    var t = h('button', 'rt ' + (fr.b ? BLK[fr.b.t].cls : 'txt') + (fr.fail ? ' bad' : ''), nm ? nm[0] : i ? '끝' : '처음');
+    t.setAttribute('aria-label', (nm ? i + '번째, ' + nm.slice(1).join(' ') : i ? '끝' : '처음'));
+    t.onclick = function () { if (RP && !RP.live) { ac(); SFX.tap(); look(i); rpUsed(); } };
+    (open.length ? open[open.length - 1].row : strip).appendChild(t); RP.tiles.push(t);
+  }
+  function rpMark(k) {
+    var n = RP.tiles.length, t = RP.tiles[k]; RP.k = k;
+    RP.tiles.forEach(function (e, i) { e.classList.toggle('now', i === k); e.classList.toggle('later', i > k); if (i === k) e.setAttribute('aria-current', 'step'); else e.removeAttribute('aria-current'); });
+    strip.scrollLeft = k === n - 1 ? 1e6 : strip.scrollLeft + t.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - t.offsetWidth) / 2;
+    $('rpPrev').classList.toggle('dim', RP.live || k === 0); $('rpNext').classList.toggle('dim', RP.live || k === n - 1);
+  }
+  function rpOpen(why) {
+    RP.live = false; rpBox.className = 'on' + (save.seen.back ? '' : ' tip');
+    if (window.innerHeight - rpBox.getBoundingClientRect().bottom < 52) rpBox.classList.add('up'); // 아래에 자리가 없으면 말풍선을 위로
+    if (why) strip.appendChild(h('div', 'rsay', why));
+    S.calm = performance.now() + 9000;
+    rpMark(RP.tiles.length - 1); showBlock(RP.tr[RP.k]);
+  }
+  function rpClose(keep) {
+    if (!RP) return;
+    ghost = keep && RP.tr.length > 1 ? RP.tr : null; RP = null;
+    rpBox.className = ''; strip.innerHTML = '';
+    clearErr(); unhighlight(); toStart();
+  }
+  function rpUsed() { if (!save.seen.back) { save.seen.back = 1; persist(); rpBox.classList.remove('tip'); } }
+  function look(k) {
+    k = Math.max(0, Math.min(RP.tr.length - 1, k));
+    var near = Math.abs(k - RP.k) === 1, fr = RP.tr[k];
+    V.fwd = k === RP.k + 1;
+    moveView(fr, near ? 190 : 1); if (!near) { V.prev = fr; V.angFrom = V.ang; }
+    V.bump = null; V.parts.length = 0; S.calm = performance.now() + 9000;
+    rpMark(k); showBlock(fr);
+  }
+  function lookAt(b) { // 고른 블록을 마지막으로 한 때로 간다
+    for (var i = RP.tr.length - 1; i > 0; i--) {
+      var f = RP.tr[i];
+      if ((f.b && f.b.id === b.id) || b.id in f.ask || f.at.some(function (w) { return w.id === b.id; })) { look(i); return; }
+    }
+    setBanner('아직 하지 않은 블록이에요', 'info', 1600);
+  }
+  [['rpPrev', -1], ['rpNext', 1]].forEach(function (q) {
+    var b = $(q[0]), tm = null;
+    function go() { var ok = RP && !RP.live && RP.tr[RP.k + q[1]]; if (ok) { look(RP.k + q[1]); rpUsed(); } return ok; }
+    function off() { clearTimeout(tm); }
+    b.addEventListener('pointerdown', function () { ac(); off(); if (!go()) return; SFX.tap(); tm = setTimeout(function more() { if (go()) tm = setTimeout(more, 150); }, 450); });
+    b.addEventListener('click', function (ev) { if (ev.detail === 0) go(); }); // 자판으로 누를 때
+    window.addEventListener('pointerup', off); window.addEventListener('pointercancel', off);
+  });
+  window.addEventListener('keydown', function (ev) {
+    var d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
+    if (d && screen === 'game' && RP && !RP.live && RP.tr[RP.k + d]) { ev.preventDefault(); look(RP.k + d); rpUsed(); }
+  });
   var AUTO = Q.has('auto') ? { res: [], start: 0 } : null;
   function finishRun() {
     var res = run.res; S.running = false; $('btnClear').disabled = false;
     $('btnRun').textContent = '▶ 출발!'; $('btnRun').classList.remove('stop');
     if (res.ok) { onWin(res); }
     else {
-      unhighlight();
-      if (res.b) { S.errId = res.b.id; var er = document.querySelector('[data-id="' + res.b.id + '"]'); if (er) er.classList.add('err'); }
+      if (res.b) { S.errId = res.b.id; var er = blkOf(res.b.id); if (er) er.classList.add('err'); }
       S.fails++;
       if (S.fails >= 2 && !S.hint) $('btnHint').classList.add('call');
-      var m = loseHeart('run'), txt = MSG[res.reason] || '다시 해 봐요';
-      if (res.reason === 'full') txt = '택배는 한 번에 ' + S.lv.cap + '개까지 들 수 있어요';
-      if (res.reason === 'incomplete') txt = res.final.hold ? '들고 있는 택배를 초록 칸에 내려놓아요' : res.final.del ? '아직 택배가 남았어요' : '택배가 있는 칸에서 집기를 해요';
-      setBanner(txt + (m ? ' · ' + m : ''), '', 3200);
+      loseHeart('run');
+      var txt = MSG[res.reason];
+      if (res.reason === 'full') txt = '한 번에 ' + S.lv.cap + '개까지 들 수 있어요';
+      if (res.reason === 'incomplete') txt = res.final.hold ? '든 택배를 초록 칸에 내려놓아요' : res.final.del ? '택배가 아직 ' + (S.lv.total - res.final.del) + '개 있어요' : '택배가 있는 칸에서 집기를 해요';
       if (AUTO) { AUTO.res.push('X' + S.lv.id); document.title = 'AUTO FAIL ' + S.lv.id + ' ' + res.reason; return; }
-      var snap = V;
-      setTimeout(function () { if (!S.running && V === snap) { V = newView(RC.run(S.lv, { main: [], f: [] }, { bat: 0 }).trace[0]); updateHUD(0); } }, 1500);
+      rpOpen(txt);
     }
   }
   $('btnRun').onclick = onRun;
@@ -635,7 +725,6 @@
     lines.push('블록 ' + blocks + '개');
     if (stars < 3 && S.capStar === 3) lines.push('블록 ' + S.lv.par + '개 이하면 별 3개!');
     else if (stars < 3) lines.push('하트를 지키고 힌트 없이 풀면 별 3개!');
-    if (S.fails && stars >= 2) lines.push('실수해도 포기하지 않았어요!');
     pop.appendChild(h('p', '', lines.join(' · ')));
     var nu = skinUnlockedNow(prev, stars);
     if (nu) pop.appendChild(h('p', '', '새 로봇 꾸미기 열림: ' + nu));
@@ -674,10 +763,11 @@
     if (c.width !== Math.round(w * DPR) || c.height !== Math.round(hh * DPR)) { c.width = Math.round(w * DPR); c.height = Math.round(hh * DPR); }
     return true;
   }
+  function stripRoom() { return S.lv.allow.indexOf('N') < 0 ? 75 : 94; } // 지도 아래에 미리 비워 두는 걸음 줄 자리
   function layoutStage() {
     var st = $('stage'), land = window.matchMedia('(min-aspect-ratio:1/1) and (min-width:700px)').matches;
     if (land || !S.lv) { st.style.flex = ''; return; }
-    var hh = Math.min(window.innerWidth / S.lv.w * S.lv.h + 36, window.innerHeight * .5);
+    var hh = Math.min(window.innerWidth / S.lv.w * S.lv.h + 36 + stripRoom(), window.innerHeight * .5);
     st.style.flex = '0 0 ' + Math.round(Math.max(150, hh)) + 'px';
   }
   function resizeAll() { layoutStage(); fit(cv); fit(tcv); fit(scv); }
@@ -686,14 +776,44 @@
   function burst(gx, gy, n) {
     for (var i = 0; i < n; i++) V.parts.push({ x: gx + .5, y: gy + .5, vx: (Math.random() - .5) * 4, vy: -Math.random() * 3.5 - 1, life: 1, c: ['#ffd34a', '#ff6fa8', '#7ff3ff', '#a6ff7a'][i % 4] });
   }
-  var lastNow = 0;
+  /* 로봇이 지나간 길. 갈 때와 올 때가 겹치지 않게 가는 쪽의 오른편에 긋는다 */
+  function drawWay(c, tr, from, to, ox, oy, s, grow) {
+    var arr = [], on = false; c.beginPath();
+    for (var i = Math.max(1, from); i <= to; i++) {
+      var a = tr[i - 1], b = tr[i], wall = b.fail === 'wall';
+      if (b.act !== 'F' || (!wall && a.x === b.x && a.y === b.y)) continue;
+      var dx = RC.DX[b.d], dy = RC.DY[b.d], x = ox + (a.x + .5 - dy * .07) * s, y = oy + (a.y + .5 + dx * .07) * s, len = (wall ? .4 : 1) * s * (i === to ? grow : 1);
+      if (on) c.lineTo(x, y); else c.moveTo(x, y);
+      on = true; c.lineTo(x + dx * len, y + dy * len);
+      if (!wall && len > s * .6) arr.push([x + dx * s * .58, y + dy * s * .58, dx, dy]);
+    }
+    c.stroke(); c.setLineDash([]); c.beginPath();
+    arr.forEach(function (p) { var r = s * .1; c.moveTo(p[0] + p[2] * r, p[1] + p[3] * r); c.lineTo(p[0] - p[2] * r - p[3] * r, p[1] - p[3] * r + p[2] * r); c.lineTo(p[0] - p[2] * r + p[3] * r, p[1] - p[3] * r - p[2] * r); c.closePath(); });
+    c.fill();
+  }
+  function wayStyle(c, s, col, dash) { c.strokeStyle = c.fillStyle = col; c.lineWidth = Math.max(3, s * .075); c.lineCap = c.lineJoin = 'round'; c.setLineDash(dash ? [s * .02, s * .15] : []); }
+  function drawBad(c, fr, ox, oy, s, col, r) { // 막힌 자리
+    var w = fr.fail === 'wall', x = ox + (fr.x + .5 + (w ? RC.DX[fr.d] * .5 : .34)) * s, y = oy + (fr.y + .5 + (w ? RC.DY[fr.d] * .5 : -.34)) * s, q = s * r * .42;
+    x = Math.max(s * r + 2, Math.min(cv.clientWidth - s * r - 2, x)); y = Math.max(s * r + 2, y);
+    c.fillStyle = col; circle(c, x, y, s * r); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = s * r * .28; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - q, y - q); c.lineTo(x + q, y + q); c.moveTo(x + q, y - q); c.lineTo(x - q, y + q); c.stroke(); c.lineCap = 'butt';
+  }
+  function ring(c, x, y, s, now) { c.strokeStyle = '#e03131'; c.lineWidth = s * .06; c.setLineDash([s * .14, s * .1]); c.lineDashOffset = -now * .02; circle(c, x, y, s * .44); c.stroke(); c.setLineDash([]); c.lineDashOffset = 0; }
+  var lastNow = 0, G = { s: 0, oy: 0 };
   function drawGame(now) {
     if (!fit(cv) || !S.lv || !V) return;
     var c = cx2, W = cv.clientWidth, H = cv.clientHeight, lv = S.lv;
     c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, W, H);
-    var pad = 10, s = Math.floor(Math.min((W - pad * 2) / lv.w, (H - pad * 2 - 6) / lv.h)); s = Math.max(16, Math.min(s, 110));
     var dt = Math.min(.05, (now - lastNow) / 1000); lastNow = now;
-    var ox = Math.floor((W - s * lv.w) / 2), oy = Math.floor((H - s * lv.h) / 2);
+    var pad = 10, low = RP ? RP.h : 0, s = Math.max(16, Math.floor(Math.min((W - pad * 2) / lv.w, (H - pad * 2 - 6 - low) / lv.h, 110)));
+    if (!RP) low = Math.max(0, Math.min(stripRoom(), H - pad * 2 - 6 - s * lv.h));
+    var oy = Math.floor((H - s * lv.h - low) / 2);
+    if (RP && RP.top !== oy + s * lv.h + 16) { RP.top = oy + s * lv.h + 16; rpBox.style.top = RP.top + 'px'; }
+    // 줄이 나오면서 지도가 작아질 때는 부드럽게
+    if (G.lv !== lv || G.W !== W || G.H !== H || Math.abs(G.s - s) < .5) G.s = s; else G.s += (s - G.s) * .3;
+    if (G.lv !== lv || G.W !== W || G.H !== H || Math.abs(G.oy - oy) < .5) G.oy = oy; else G.oy += (oy - G.oy) * .3;
+    G.lv = lv; G.W = W; G.H = H; s = G.s; oy = G.oy;
+    var ox = Math.floor((W - s * lv.w) / 2);
     var sx = 0, sy = 0;
     if (V.shake > 0) { sx = (Math.random() - .5) * 8 * V.shake; sy = (Math.random() - .5) * 8 * V.shake; V.shake = Math.max(0, V.shake - dt * 2.2); }
     c.save(); c.translate(sx, sy);
@@ -721,6 +841,12 @@
     // 도착 칸
     var delivered = cur.del;
     for (y = 0; y < lv.h; y++) for (x = 0; x < lv.w; x++) if (lv.zone[y][x]) drawZone(c, ox + x * s, oy + y * s, s, now, delivered);
+    // 지나간 길
+    if (ghost) { wayStyle(c, s, '#b5a98c', true); drawWay(c, ghost, 1, ghost.length - 1, ox, oy, s, 1); }
+    if (RP) {
+      if (RP.k < RP.tr.length - 1 && !RP.live) { wayStyle(c, s, '#b5a98c', true); drawWay(c, RP.tr, RP.k + 1, RP.tr.length - 1, ox, oy, s, 1); }
+      wayStyle(c, s, '#4156a6'); drawWay(c, RP.tr, 1, RP.k, ox, oy, s, V.fwd ? e : 1);
+    }
     // 벽
     for (y = 0; y < lv.h; y++) for (x = 0; x < lv.w; x++) if (lv.wall[y][x]) drawWall(c, ox + x * s, oy + y * s, s);
     // 택배
@@ -732,6 +858,15 @@
     var hop = 0; if (V.hop) { var he = (now - V.hopT) / 300; if (he < 1) hop = Math.sin(he * Math.PI) * .18; else V.hop = 0; }
     if (!S.running && !V.t0) hop = Math.abs(Math.sin(now * .003)) * .03;
     drawRobot(c, ox + (rxp + .5) * s, oy + (ryp + .5) * s, s, ang, save.skin, now, cur.hold, hop);
+    // 막힌 자리, 아직 나르지 않은 택배
+    if (ghost && ghost[ghost.length - 1].fail) drawBad(c, ghost[ghost.length - 1], ox, oy, s, '#c98b7c', .13);
+    if (RP && !RP.live && RP.k === RP.tr.length - 1) {
+      if (cur.fail) drawBad(c, cur, ox, oy, s, '#e03131', .19 + Math.sin(now * .006) * .015);
+      if (cur.act === 'end') {
+        if (cur.hold) { for (y = 0; y < lv.h; y++) for (x = 0; x < lv.w; x++) if (lv.zone[y][x]) ring(c, ox + (x + .5) * s, oy + (y + .5) * s, s, now); }
+        else lv.parcels.forEach(function (p, i) { if (cur.pk[i]) ring(c, ox + (p[0] + .5) * s, oy + (p[1] + .5) * s, s, now); });
+      }
+    }
     // 순찰봇
     rob.obs.forEach(function (o) { drawObs(c, ox + (o[0] + .5) * s, oy + (o[1] + .5) * s, s, now); });
     // 알갱이

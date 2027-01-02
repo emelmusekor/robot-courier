@@ -5,51 +5,101 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>선생님 안내 - 로봇 택배 코딩</title>
 <style>
-body{word-break:keep-all;overflow-wrap:break-word;margin:0;background:#16275c;color:#fff;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;line-height:1.7}
-main{max-width:760px;margin:0 auto;padding:22px 18px 40px}
-h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:22px 0 6px;color:#ffd34a}
-p,li{font-size:16px}ul{padding-left:20px;margin:4px 0}
-table{border-collapse:collapse;width:100%;font-size:15px}td,th{border:1px solid #ffffff33;padding:6px 8px;text-align:left}th{background:#ffffff1a}
-a{color:#7ff3ff}
+*{box-sizing:border-box}
+body{margin:0;word-break:keep-all;overflow-wrap:break-word;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;background:#f4ecd9;color:#16275c;font-size:17px;line-height:1.65}
+main{max-width:1080px;margin:0 auto;padding:14px 20px 48px}
+.back{display:inline-flex;align-items:center;min-height:44px;color:#1b4f99;font-weight:700}
+h1{margin:2px 0 14px;font-size:30px;line-height:1.3}
+h2{margin:34px 0 8px;font-size:22px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #e07b00;outline-offset:2px}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) 290px;background:#fff;border:4px solid #16275c;border-radius:22px}
+.list{padding:4px 12px 12px}
+.list h3{margin:10px 6px 2px;font-size:18px;line-height:1.35}
+.list h3 small{font-size:15px;font-weight:400;margin-left:8px;color:#4a5680}
+.lv{display:grid;grid-template-columns:repeat(4,1fr);gap:0 4px}
+.lv button{display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 6px;border:0;border-radius:10px;background:none;text-align:left;font-size:16px;line-height:1.3}
+.lv b{flex:0 0 20px;text-align:right;color:#5a678f;font-variant-numeric:tabular-nums}
+.lv button:hover{background:#eef2fb}
+.lv button[aria-pressed=true]{background:#ffc02e;font-weight:700}
+.lv button[aria-pressed=true] b{color:#16275c}
+.send{border-left:4px solid #f4ecd9;padding:16px 18px}
+.in{position:sticky;top:12px;display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center}
+#map{max-width:100%;max-height:196px;border-radius:10px;display:block}
+#qr{width:172px;height:172px;image-rendering:pixelated}
+.in p{margin:0;font-weight:700;line-height:1.45}
+.in p small{display:block;font-size:15px;font-weight:400}
+.in input{width:100%;min-height:44px;padding:0 10px;border:2px solid #b9c4e2;border-radius:10px;font-size:14px;background:#f7f9fe}
+.go{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border:0;border-radius:12px;background:#1f62bd;color:#fff;font-weight:700;text-decoration:none}
+.go.sub{background:#e4ebfa;color:#1b4f99}
+.doc{max-width:46em}
+.doc ul{margin:0;padding-left:1.2em}
+.doc li{margin:5px 0}
+code{background:#fff;padding:2px 6px;border-radius:5px}
+@media(max-width:860px){.pick{grid-template-columns:1fr}.send{order:-1;border:0;border-bottom:4px solid #f4ecd9}.in{position:static;display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:10px 14px;text-align:left}#map{place-self:center}#qr{width:140px;height:140px}.in p,.in input{grid-column:1/-1}}
+@media(max-width:560px){main{padding:8px 12px 36px}h1{font-size:25px}.list{padding:4px 8px 12px}.list h3 small{display:block;margin:0}.lv{grid-template-columns:1fr 1fr}.in{grid-template-columns:minmax(0,1fr) 120px}#qr{width:120px;height:120px}}
 </style>
 </head>
 <body>
 <main>
-<h1>로봇 택배 코딩 · 선생님 안내</h1>
-<p><a href="index.html">← 게임으로</a></p>
+<a class="back" href="index.html">&larr; 게임으로</a>
+<h1>오늘 할 단계만 골라 보내세요</h1>
+<section class="pick">
+<div class="list" id="list"></div>
+<div class="send"><div class="in"><canvas id="map" role="img" aria-label="고른 단계의 지도"></canvas><canvas id="qr" width="10" height="10" role="img" aria-label="QR 코드"></canvas><p id="what"></p><button class="go" id="copy">주소 복사</button><a class="go sub" id="try" href="index.html">먼저 해 보기</a><input id="url" readonly aria-label="보낼 주소"></div></div>
+</section>
 
+<div class="doc">
+<h2>수업에서</h2>
+<ul>
+<li>받은 주소를 열면 그 단계가 바로 나오고, 끝나면 다음 단계로 이어집니다.</li>
+<li>한 시간에 한 장씩 하면 알맞습니다. 빨리 끝낸 학생은 블록 수를 줄여 별 3개에 도전합니다.</li>
+<li>로봇이 멈추면 지나온 길과 걸음이 그대로 남습니다. 노란 화살표로 한 걸음씩 되감으면 그때 한 블록이 켜지고, 반복 블록에는 몇 번째인지, 만약 블록에는 예와 아니요가 나옵니다. 반 전체가 한 화면을 보며 어디부터 틀렸는지 찾을 때 쓰세요.</li>
+<li>같은 문제를 더 적은 블록으로 푼 친구의 풀이를 함께 보면 반복과 요령이 왜 필요한지 이야기하기 좋습니다.</li>
+</ul>
 <h2>다루는 내용</h2>
-<p>실과 '프로그래밍' 단원(순차·반복·선택)과 컴퓨팅 사고력(분해, 패턴 찾기, 추상화)을 명령 블록 퍼즐로 익힙니다.</p>
-<table>
-<tr><th>장</th><th>단계</th><th>핵심 개념</th></tr>
-<tr><td>1 순서대로</td><td>1~7</td><td>순차: 명령을 빠짐없이 차례대로</td></tr>
-<tr><td>2 반복해요</td><td>8~14</td><td>반복(횟수, 겹친 반복), 기다리기</td></tr>
-<tr><td>3 만약에</td><td>15~20</td><td>선택: 조건이 맞을 때만 실행, 조건 반복</td></tr>
-<tr><td>4 요령 만들기</td><td>21~24</td><td>함수: 여러 번 쓰는 묶음에 이름 붙이기</td></tr>
-<tr><td>5 종합 배달</td><td>25~30</td><td>순차·반복·선택·함수를 함께 쓰기</td></tr>
-</table>
-
-<h2>쓰는 법</h2>
 <ul>
-<li>블록을 <b>눌러서</b> 넣거나 <b>끌어서</b> 원하는 자리에 놓습니다. 노란 막대(커서) 자리에 들어갑니다.</li>
-<li>블록을 누르면 ✕ 가 나타나 지울 수 있고, 누른 블록을 끌면 다른 자리로 옮길 수 있습니다. 반복 블록의 숫자는 − + 로, 만약 블록의 조건은 누르면 바뀝니다.</li>
-<li>별: 블록 수가 목표 이하이면 3개, 목표+2 이하이면 2개입니다. 하트 3개는 실패·시간 초과마다 줄어듭니다.</li>
-<li>배터리는 로봇이 움직일 수 있는 횟수입니다. 순찰봇은 정해진 길을 왕복하며, 닿으면 실패합니다.</li>
-<li>5학년 선택 시 제한 시간이 넉넉해집니다. 힌트를 처음 누르면 쓸 블록 종류를, 더 누르면 풀이를 앞에서부터 조금씩 보여 줍니다(이때 별은 2개까지).</li>
+<li>5~6학년 실과의 프로그래밍 단원(순차, 선택, 반복)에 맞춰 만들었습니다.</li>
+<li>요령은 여러 블록에 이름을 붙여 한 블록처럼 쓰는 것으로, 함수의 처음 모습입니다.</li>
 </ul>
-
-<h2>차시 운영 예</h2>
+<h2>별과 하트</h2>
 <ul>
-<li>1차시(40분): 1~14단계. 같은 동작이 반복되는 걸 찾아 '반복'으로 줄이는 토론.</li>
-<li>2차시: 15~24단계. 같은 문제를 블록 수 적게 푼 친구와 풀이 비교(별 3개 풀이 공유).</li>
-<li>3차시: 25~30단계와 로봇 꾸미기. "내 풀이에서 줄일 수 있는 부분은?" 발표.</li>
+<li>정해 둔 블록 수 안에 풀면 별 3개, 두 개를 더 쓰면 2개, 그보다 많으면 1개입니다.</li>
+<li>로봇이 실패하거나 시간이 다 되면 하트가 하나 줄고, 세 번이면 그 판의 별은 2개까지입니다. 되감아 보는 동안에는 시간이 멈춥니다.</li>
+<li>힌트를 처음 누르면 쓸 블록을 알려 주고, 더 누르면 풀이를 앞에서부터 조금씩 보여 줍니다. 풀이를 보면 별은 2개까지입니다.</li>
+<li>시작 화면에서 5학년을 고르면 시간이 더 넉넉합니다.</li>
 </ul>
-
-<h2>참고</h2>
+<h2>기록</h2>
 <ul>
-<li>별과 만들던 블록은 이 기기의 브라우저에만 저장됩니다. 서버 전송은 없습니다.</li>
-<li>주소 끝에 <code>?stage=번호</code> 를 붙이면 그 단계로 바로 열립니다(모든 단계 열림).</li>
+<li>별과 로봇 꾸미기는 그 기기의 브라우저에만 저장됩니다. 학생 정보는 받지 않습니다.</li>
 </ul>
+</div>
 </main>
+<script src="engine.js?v=3"></script>
+<script src="levels.js?v=2"></script>
+<script src="qr.js?v=1"></script>
+<script>
+const ABOUT=['명령을 차례대로','반복, 겹친 반복, 기다리기','조건에 맞을 때만','블록 묶음에 이름 붙이기','모두 함께 쓰기'];
+const $=s=>document.querySelector(s),base=new URL('./',location.href.split(/[?#]/)[0]).href,LV=RCDATA.LEVELS.map(RC.compile);let n=1;
+$('#list').innerHTML=RCDATA.CHAPTERS.map((c,i)=>`<h3>${c.id}장 ${c.name}<small>${ABOUT[i]}</small></h3><div class="lv">${LV.filter(l=>l.ch===c.id).map(l=>`<button data-n="${l.id}"><b>${l.id}</b><span>${l.name}</span></button>`).join('')}</div>`).join('');
+function drawMap(l){
+  const s=Math.floor(560/l.w),v=$('#map'),c=v.getContext('2d');v.width=s*l.w;v.height=s*l.h;
+  const box=(x,y,a,col)=>{c.fillStyle=col;c.fillRect((x+a)*s,(y+a)*s,s*(1-2*a),s*(1-2*a))};
+  for(let y=0;y<l.h;y++)for(let x=0;x<l.w;x++){box(x,y,0,(x+y)%2?'#efe3c8':'#e6d9bd');if(l.wall[y][x])box(x,y,.05,'#5f729f');if(l.zone[y][x])box(x,y,.08,'#2fbf85')}
+  l.obs.forEach(o=>{o.path.forEach(p=>box(p[0],p[1],.1,'#f3c777'));c.fillStyle='#e8453a';c.beginPath();c.arc((o.path[0][0]+.5)*s,(o.path[0][1]+.5)*s,s*.26,0,7);c.fill()});
+  l.parcels.forEach(p=>{box(p[0],p[1],.24,'#b87a3c');c.fillStyle='#f6e2b4';c.fillRect((p[0]+.45)*s,(p[1]+.24)*s,s*.1,s*.52)});
+  c.save();c.translate((l.start[0]+.5)*s,(l.start[1]+.5)*s);c.rotate((l.start[2]||0)*Math.PI/2);c.fillStyle='#2f7fe0';c.fillRect(-s*.34,-s*.3,s*.68,s*.6);c.fillStyle='#14203f';c.fillRect(s*.02,-s*.2,s*.26,s*.4);c.fillStyle='#7ff3ff';[-.08,.08].forEach(q=>{c.beginPath();c.arc(s*.16,s*q,s*.055,0,7);c.fill()});c.restore();
+}
+function pick(){
+  document.querySelectorAll('#list button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===n));
+  const l=LV[n-1],u=`${base}?stage=${n}`;drawMap(l);
+  $('#what').innerHTML=`${n}단계 ${l.name}<small>블록 ${l.par}개로 풀 수 있습니다</small>`;$('#url').value=u;$('#try').href=`index.html?stage=${n}`;QR.draw($('#qr'),u,6);
+}
+$('#list').onclick=e=>{const b=e.target.closest('button');if(b){n=+b.dataset.n;pick()}};
+$('#copy').onclick=async()=>{const i=$('#url');let ok=false;try{await navigator.clipboard.writeText(i.value);ok=true}catch(e){i.focus();i.select();try{ok=document.execCommand('copy')}catch(x){}}
+  $('#copy').textContent=ok?'복사했습니다':'주소를 길게 눌러 복사하세요';setTimeout(()=>$('#copy').textContent='주소 복사',1800)};
+pick();
+</script>
 </body>
 </html>
